@@ -5,6 +5,7 @@ const C=(x,y,z,X,Y,Z,r,R,c,o={})=>({t:1,p:[x,y,z,X,Y,Z,r,R],c,...o});          /
 const Y=(x,y,z,r,h,b,c,o={})=>({t:2,p:[x,y,z,r,h,b],c,...o});                  // 圆柱
 const flip=q=>({...q,m:0,p:q.t===1?[-q.p[0],q.p[1],q.p[2],-q.p[3],...q.p.slice(4)]:[-q.p[0],...q.p.slice(1)]});
 function dist(q,x,y,z){const p=q.p;
+ if(q.g){const s=1-q.g*Math.max(-1.1,Math.min(1.1,(y-p[1])/p[4]));return dist({t:0,p},p[0]+(x-p[0])/s,y,p[2]+(z-p[2])/s)*.88} // 蛋形：上窄下宽
  if(q.t===0){const a=(x-p[0])/p[3],b=(y-p[1])/p[4],c=(z-p[2])/p[5],k=Math.sqrt(a*a+b*b+c*c);if(k<1e-4)return -Math.min(p[3],p[4],p[5]);const u=a/p[3],v=b/p[4],w=c/p[5];return k*(k-1)/Math.sqrt(u*u+v*v+w*w)}
  if(q.t===1){const bx=p[3]-p[0],by=p[4]-p[1],bz=p[5]-p[2],ax=x-p[0],ay=y-p[1],az=z-p[2],t=Math.max(0,Math.min(1,(ax*bx+ay*by+az*bz)/(bx*bx+by*by+bz*bz)));return Math.hypot(ax-bx*t,ay-by*t,az-bz*t)-(p[6]+(p[7]-p[6])*t*t*(3-2*t))}
  if(q.t===3){const Y=y-p[1]-(x*p[5]),R=Math.hypot(x,z)-p[3];return(Math.hypot(R,Y*1.12)-p[4])*.92}
@@ -13,7 +14,7 @@ const O=(y,R,t,tilt,c,o={})=>({t:3,p:[0,y,0,R,t,tilt],c,...o}); // 圆环
 function field(list){const L=[];for(const q of list){L.push(q);if(q.m)L.push(flip(q))}
  const f=(x,y,z)=>{let d=9;for(let i=0;i<L.length;i++){const q=L[i],e=dist(q,x,y,z),k=q.k===undefined?.14:q.k,a=d>e?d-e:e-d;if(d>e)d=e;if(a<k){const h=(k-a)/k;d-=h*h*k/4}}return d};f.L=L;return f}
 function clay(list,paint=[],res=40){const f=field(list);let lo=[9,9,9],hi=[-9,-9,-9];
- for(const q of f.L){const p=q.p,B=q.t===0?[[p[0]-p[3],p[1]-p[4],p[2]-p[5]],[p[0]+p[3],p[1]+p[4],p[2]+p[5]]]:q.t===1?[[0,1,2].map(i=>Math.min(p[i],p[i+3])-Math.max(p[6],p[7])),[0,1,2].map(i=>Math.max(p[i],p[i+3])+Math.max(p[6],p[7]))]:q.t===3?[[-p[3]-p[4],p[1]-p[4]*1.3,-p[3]-p[4]],[p[3]+p[4],p[1]+p[4]*1.3,p[3]+p[4]]]:[[p[0]-p[3],p[1]-p[4],p[2]-p[3]],[p[0]+p[3],p[1]+p[4],p[2]+p[3]]];for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],B[0][i]);hi[i]=Math.max(hi[i],B[1][i])}}
+ for(const q of f.L){const p=q.p,B=q.t===0?[-1,1].map(e=>[p[0]+e*p[3]*(1+(q.g||0)),p[1]+e*p[4],p[2]+e*p[5]*(1+(q.g||0))]):q.t===1?[[0,1,2].map(i=>Math.min(p[i],p[i+3])-Math.max(p[6],p[7])),[0,1,2].map(i=>Math.max(p[i],p[i+3])+Math.max(p[6],p[7]))]:q.t===3?[[-p[3]-p[4],p[1]-p[4]*1.3,-p[3]-p[4]],[p[3]+p[4],p[1]+p[4]*1.3,p[3]+p[4]]]:[[p[0]-p[3],p[1]-p[4],p[2]-p[3]],[p[0]+p[3],p[1]+p[4],p[2]+p[3]]];for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],B[0][i]);hi[i]=Math.max(hi[i],B[1][i])}}
  const mg=Math.max(...f.L.map(q=>q.k??.14))/4;lo=lo.map(v=>v-mg);hi=hi.map(v=>v+mg);
  const s=Math.max(...hi.map((h,i)=>h-lo[i]))/res;lo=lo.map(v=>v-s*2.5);const n=hi.map((h,i)=>Math.ceil((h-lo[i])/s)+3),[nx,ny,nz]=n,V=new Float32Array(nx*ny*nz),id=(i,j,k)=>i+nx*(j+ny*k);
  // 先粗看 4 格一块，离表面远的整块跳过
@@ -49,7 +50,7 @@ const Z1=new THREE.Vector3(0,0,1);
 function stick(f,x,y,o,out=0){const h=hit(f,x,y),g=new THREE.Group();g.add(o);g.position.copy(h.p).addScaledVector(h.n,out);g.quaternion.setFromUnitVectors(Z1,h.n);return g}
 // 灰绿眼圈 + 大黑瞳孔，长在头两侧
 const LID=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
-function eye(r,o='#a9ba74',n='#6d8f50',lid,ang=0,lv=0){const g=new THREE.Group(),gl={roughness:.16,envMapIntensity:1.3},L=[mesh(BALL,mat(o,gl),0,0,-r*.12,[r*1.5,r*1.56,r*.7]),mesh(BALL,mat(n,gl),0,0,0,[r*1.3,r*1.36,r*.68]),mesh(BALL,mat('#0a0c08',{roughness:.06}),0,0,r*.14,[r*1.1,r*1.2,r*.67]),mesh(BALL,mat('#ffffff',{emissive:'#ffffff',emissiveIntensity:.7}),r*.3,r*.42,r*.7,r*.16),mesh(BALL,mat('#ffffff',{emissive:'#ffffff',emissiveIntensity:.3}),-r*.28,-r*.36,r*.7,r*.07)];if(lid){const q=mesh(LID,mat(lid,{roughness:.42}),0,r*lv,0,[r*1.62,r*1.7,r*1.0]);q.rotation.z=ang;L.push(q)}for(const m of L){m.castShadow=false;g.add(m)}g.name='eye';return g}
+function eye(r,o='#a9ba74',n='#6d8f50',lid,ang=0,lv=0,ps=1){const g=new THREE.Group(),gl={roughness:.16,envMapIntensity:1.3},L=[mesh(BALL,mat(o,gl),0,0,-r*.12,[r*1.5,r*1.56,r*.7]),mesh(BALL,mat(n,gl),0,0,0,[r*1.3,r*1.36,r*.68]),mesh(BALL,mat('#0a0c08',{roughness:.06}),0,0,r*.14,[r*1.1*ps,r*1.2*ps,r*(.67+(1-ps)*.12)]),mesh(BALL,mat('#ffffff',{emissive:'#ffffff',emissiveIntensity:.7}),r*.3,r*.42,r*.7,r*.16),mesh(BALL,mat('#ffffff',{emissive:'#ffffff',emissiveIntensity:.3}),-r*.28,-r*.36,r*.7,r*.07)];if(lid){const q=mesh(LID,mat(lid,{roughness:.42}),0,r*lv,0,[r*1.62,r*1.7,r*1.0]);q.rotation.z=ang;L.push(q)}for(const m of L){m.castShadow=false;g.add(m)}g.name='eye';return g}
 function curve(f,pts,r=.017,c='#6b4416'){const v=pts.map(([x,y])=>{const h=hit(f,x,y);return h.p.addScaledVector(h.n,.002)});const m=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v),18,r,6),c);m.castShadow=false;return m}
 const T5=[-1,-.6,-.25,0,.25,.6,1];
 let FX=null;const mth=(o,f,y,w)=>{o.name='mouth';if(FX)FX.m=[f,y,w];return o};
@@ -60,7 +61,7 @@ function patch(f,g,c,out=.006,nu=18,nv=8,o={}){const p=[],ix=[];for(let j=0;j<=n
 const disc=(f,x,y,w,h,c,out,o)=>patch(f,(u,v)=>{const a=(u+1)*Math.PI;return[x+Math.cos(a)*w*v,y+Math.sin(a)*h*v]},c,out,24,4,o);
 // 月牙形大笑
 function grin(f,y,w,h,k=.05,teeth=1,c='#23100d'){if(FX&&!FX.m)FX.g=1;const top=u=>y+k*u*u,dep=u=>h*Math.pow(Math.max(0,1-Math.pow(Math.abs(u),2.3)),.75),L=[patch(f,(u,v)=>[u*w,top(u)-dep(u)*v],c,.007),patch(f,(u,v)=>{const q=u*.62,b=top(q)-dep(q)*.97;return[q*w,b+h*.36*Math.sqrt(Math.max(0,1-u*u))*(1-v)]},'#d8685c',.011)];if(teeth)L.push(patch(f,(u,v)=>[u*w*.86,top(u*.86)-Math.min(dep(u*.86),h*.17)*v],'#fffaf0',.012));return L}
-const eyes=(f,x,y,r,o,n,lid,a,v)=>{if(FX)FX.e=[f,x,y,r];return[stick(f,x,y,eye(r,o,n,lid,a,v),-r*.08),stick(f,-x,y,eye(r,o,n,lid,-a,v),-r*.08)]};
+const eyes=(f,x,y,r,o,n,lid,a,v,ps)=>{if(FX)FX.e=[f,x,y,r];return[stick(f,x,y,eye(r,o,n,lid,a,v,ps),-r*.08),stick(f,-x,y,eye(r,o,n,lid,a&&-a,v,ps),-r*.08)]};
 const tint=(g,c)=>{const n=g.attributes.position.count,k=col(c),a=new Float32Array(n*3);for(let i=0;i<n;i++)k.toArray(a,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
 const bit=(g,x=0,y=0,z=0,s=1)=>mesh(g,CLAY,x,y,z,s);
 // 有手指的手，指尖朝 +x
@@ -70,14 +71,14 @@ const BROWN='#5a4a2c',FOOT2='#2f4a35';
 
 // 成年奶蛙：小头、粗脖子、梨形大肚子、细脚踝、长脚趾
 const legs=(c,foot,w=.27)=>[C(w,.86,-.03,w+.02,.2,-.03,.26,.115,c,{m:1,k:.16}),E(w+.03,.09,.13,.15,.09,.25,foot,{m:1,k:.1}),...[-.075,.0,.075].map(x=>E(w+.03+x,.075,.33-Math.abs(x)*.5,.052,.06,.08,foot,{m:1,k:.05}))];
-const frog=(c,foot,o={})=>[E(0,2.4,.05,.285,.3,.3,c,{k:.3}),E(0,2.285,.26,.17,.085,.15,c,{k:.16}),C(0,2.2,0,0,1.62,-.03,.27,.46,c,{k:.35}),E(0,1.2,.07,.68,.64,.64,c,{k:.4}),E(0,.92,-.05,.5,.3,.45,c,{k:.3}),...legs(c,foot),
- ...(o.arms||[C(.25,1.74,.02,.6,1.34,.18,.17,.16,c,{m:1,k:.2}),C(.6,1.34,.18,.4,1.23,.6,.155,.105,c,{m:1,k:.07})])];
+const frog=(c,foot,o={})=>[E(0,2.4,.05,.285,.3,.3,c,{k:.3}),E(0,2.285,.26,.17,.085,.15,c,{k:.16}),C(0,2.2,.02,0,1.6,-.02,.27,.5,c,{k:.35}),E(0,1.2,.07,.69,.68,.65,c,{k:.45}),E(0,.92,-.05,.5,.3,.45,c,{k:.3}),...legs(c,foot),
+ ...(o.arms||[C(.3,1.74,.1,.62,1.36,.3,.15,.155,c,{m:1,k:.09}),C(.62,1.36,.3,.41,1.23,.66,.155,.115,c,{m:1,k:.03})])];
 const ankle=c=>[E(.29,.1,.06,.3,.36,.42,c,{soft:.34}),E(-.29,.1,.06,.3,.36,.42,c,{soft:.34})];
 const belly=(x,y,z,a,b,c,q='#f6dfae',s=.12)=>E(x,y,z,a,b,c,q,{soft:s});
-const bellyHands=c=>[hand(c,.29,1.21,.72,-1,.35,.1,1.12),hand(c,-.29,1.21,.72,1,-.35,-.1,1.12)];
+const bellyHands=c=>[hand(c,.27,1.21,.76,-1,.4,.1,1.02),hand(c,-.27,1.21,.76,1,-.4,-.1,1.02)];
 const Yl='#fbd653';
 const MODEL={
-egg(){const c='#fbd968',g=clay([E(0,.6,0,.635,.6,.61,c),E(0,.86,0,.5,.62,.48,c,{k:.6}),E(0,.98,.43,.12,.05,.09,c,{k:.12})],[],50),f=g.f;return{g,h:1.5,add:[...eyes(f,.23,1.09,.072,'#97b070','#5c8648'),smile(f,.965,.105,.022,.011)]}},
+egg(){const c='#fbd968',g=clay([E(0,.85,0,.65,.87,.63,c,{g:.15}),E(0,1.235,.47,.15,.06,.1,c,{k:.16})],[],56),f=g.f;return{g,h:1.72,add:[...eyes(f,.225,1.375,.062,'#8fb35e','#4c8044',0,0,0,.84),smile(f,1.222,.1,.016,.01)]}},
 chick(){const c=Yl,L=[E(0,.72,0,.57,.52,.6,c),C(0,.95,.1,0,1.62,.2,.46,.27,c,{k:.35}),E(0,1.72,.22,.27,.28,.27,c),E(0,1.6,.48,.085,.06,.11,'#f0b035',{k:.07}),E(.53,.86,.02,.12,.32,.36,c,{m:1,k:.05}),C(.53,.7,-.1,.56,.52,-.26,.12,.06,c,{m:1,k:.06}),C(.21,.35,.02,.21,.12,.05,.17,.12,c,{m:1}),E(.21,.07,.14,.14,.075,.22,c,{m:1,k:.06})];
  [[1.42,1.05,.15],[1.13,1.2,.17],[.84,1.24,.175],[.55,1.14,.165],[.26,.95,.14]].forEach(([a,l,w],i)=>{const by=.95,bz=-.42,sx=(i%2-.5)*.05,m=[sx,by+Math.sin(a)*l*.6+.08,bz-Math.cos(a)*l*.6],e=[sx,by+Math.sin(a-.22)*l,bz-Math.cos(a-.22)*l];L.push(C(0,by-.05,bz+.1,...m,.13,w,c,{k:.02}),C(...m,...e,w,w*.8,c,{k:.02}))});
  const R1='#d6372a';L.push(E(0,2.0,.36,.085,.12,.1,R1,{k:.05}),E(0,2.12,.2,.09,.16,.12,R1,{k:.05}),E(0,2.02,.03,.085,.13,.11,R1,{k:.05}),E(.048,1.44,.47,.058,.1,.055,R1,{m:1,k:.03}));const g=clay(L,[],58);return{g,h:2.2,add:[...eyes(g.f,.17,1.77,.055),smile(g.f,1.575,.06,.015,.008)]}},

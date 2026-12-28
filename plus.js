@@ -6,7 +6,7 @@ function setFp(v,quiet){fp=v;store.fp=v;egg.visible=!v;$('dot').hidden=!v||mode!
 function lockMouse(){if(!fp||TOUCH||mode!=='walk'||document.pointerLockElement)return;try{const q=cv.requestPointerLock();q&&q.catch&&q.catch(()=>{})}catch{}}
 const turn=(x,y,k)=>{orbit-=x*k;pitch=clamp(pitch-y*k,-1.1,1.1)};
 addEventListener('mousemove',e=>{if(fp&&mode==='walk'&&document.pointerLockElement===cv)turn(clamp(e.movementX,-120,120),clamp(e.movementY,-120,120),.0024)});
-function fpCam(){const bob=CALM||!p.on||mode!=='walk'?0:Math.sin(T*11)*.035*Math.min(1,Math.hypot(p.vx,p.vz)/6),y=1.35+p.y+bob;cp.set(p.x,y,p.z);if(npc){const n=N[npc];orbit=Math.atan2(p.x-n.x,p.z-n.z);pitch=0;cl.set(n.x,Math.max(.45,n.o.h*.74)-.5,n.z)}else cl.set(p.x-Math.sin(orbit)*5*Math.cos(pitch),y+Math.sin(pitch)*5,p.z-Math.cos(orbit)*5*Math.cos(pitch))}
+function fpCam(){const bob=CALM||!p.on||mode!=='walk'?0:Math.sin(T*11)*.035*Math.min(1,Math.hypot(p.vx,p.vz)/6),y=1.45+p.y+bob;cp.set(p.x,y,p.z);if(npc){const n=N[npc];orbit=Math.atan2(p.x-n.x,p.z-n.z);pitch=0;cl.set(n.x,Math.max(.45,n.o.h*.74)-.5,n.z)}else cl.set(p.x-Math.sin(orbit)*5*Math.cos(pitch),y+Math.sin(pitch)*5,p.z-Math.cos(orbit)*5*Math.cos(pitch))}
 // 两点之间有没有墙
 const seen2=(a,b,c,d)=>{const n=Math.ceil(Math.hypot(c-a,d-b)/.2);for(let i=1;i<n;i++){const x=a+(c-a)*i/n,z=b+(d-b)*i/n;if(RECT.some(r=>r.on&&(r.x1-r.x0<.6||r.z1-r.z0<.6)&&x>r.x0&&x<r.x1&&z>r.z0&&z<r.z1))return false}return true};
 const facing=(x,z)=>{const d=Math.hypot(x-p.x,z-p.z)||1;return d<.9||(-(x-p.x)*Math.sin(orbit)-(z-p.z)*Math.cos(orbit))/d>.45};
