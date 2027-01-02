@@ -126,7 +126,7 @@ class Clay:
             import bmesh;b=bmesh.new();b.from_mesh(me);l=b.verts.layers.int.new('id')
             bmesh.ops.bisect_plane(b,geom=b.verts[:]+b.edges[:]+b.faces[:],plane_co=(0,0,0),plane_no=(-1,0,0),clear_outer=True);b.to_mesh(me);b.free();me.update()
         # 先均匀放粗一遍：又平又滑的地方直接减面会减出碎三角
-        m=ob.modifiers.new('d','DECIMATE');m.ratio=min(1,tris/sum(len(p.vertices)-2 for p in me.polygons));m.use_collapse_triangulate=True;bpy.ops.object.modifier_apply(modifier=m.name);me=ob.data;n=len(me.vertices)
+        m=ob.modifiers.new('d','DECIMATE');m.ratio=min(1,tris/sum(len(p.vertices)-2 for p in me.polygons));m.use_collapse_triangulate=True;bpy.ops.object.modifier_apply(modifier=m.name);m=ob.modifiers.new('t','TRIANGULATE');bpy.ops.object.modifier_apply(modifier=m.name);me=ob.data;n=len(me.vertices)
         Y=np.empty(n*3);me.vertices.foreach_get('co',Y);Y=Y.reshape(-1,3);Y=np.stack([Y[:,0],Y[:,2],-Y[:,1]],1)
         if s.sym:
             from collections import Counter
@@ -147,11 +147,23 @@ class Clay:
                 r=bv.ray_cast(p,t*x+bt*y+q*z,L)[3]
                 if r is not None:a+=1-(r/L)**1.0
             O[i]=a/len(H)
+        # 顶光的软影：像棚里头顶一大块柔光箱，下巴、胳膊、肚子底下被挡住的地方记成透出来的暖橙
+        key=Vector((0,-.5,.87)).normalized();t=key.orthogonal().normalized();bt=key.cross(t);SH=np.zeros(n);KR=[]
+        for i in range(36):
+            r=.62*math.sqrt((i+.5)/36);a=i*2.399963;KR.append((key+t*r*math.cos(a)+bt*r*math.sin(a)).normalized())
+        for i in range(n):
+            q=Vector((Nn[i,0],-Nn[i,2],Nn[i,1]));p=Vector((Y[i,0],-Y[i,2],Y[i,1]))+q*.014;a=0
+            for v in KR:
+                if q.dot(v)>.02:
+                    d=bv.ray_cast(p,v,L*1.9)[3]
+                    if d is not None:a+=1-.5*d/(L*1.9)
+            SH[i]=a/len(KR)
         # 沿网格抹两遍，去掉颗粒
         E=np.array([e.vertices[:] for e in me.edges]);A=coo_matrix((np.ones(len(E)*2),(np.r_[E[:,0],E[:,1]],np.r_[E[:,1],E[:,0]])),(n,n)).tocsr();A=diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A
         for _ in range(3):O=.5*O+.5*(A@O)
+        for _ in range(8):SH=.5*SH+.5*(A@SH)
         q=np.clip(1-O*1.15*ao,.25,1);gy=1-np.clip(1-Y[:,1]/h*1.15,0,1)*.42
-        C=C*np.stack([.94+.06*q,(.80+.20*q)*(.86+.14*gy),(.50+.50*q)*(.62+.38*gy)],1)
+        C=C*np.stack([.94+.06*q,(.80+.20*q)*(.86+.14*gy),(.50+.50*q)*(.62+.38*gy)],1)*(1-np.clip(SH,0,1)[:,None]*np.where((C[:,1]<.55*C[:,0])[:,None],[.16,.40,.44],[.16,.38,.72])*ao)
         W=np.pad(W,((0,0),(0,max(0,4-W.shape[1]))));lo,hi=Y.min(0),Y.max(0);b4=lambda a:base64.b64encode(a.tobytes()).decode();T=np.argsort(-W,1)[:,:4];w4=np.take_along_axis(W,T,1);w4/=w4.sum(1,keepdims=True)
         D=dict(n=n,sym=int(s.sym),h=h,lo=[round(float(v),5) for v in lo],hi=[round(float(v),5) for v in hi],b=list(s.bones),
           p=b4(np.round((Y-lo)/(hi-lo)*65535).astype('<u2')),q=b4(np.round(Nn*127).astype('i1')),c=b4(np.round(np.sqrt(np.clip(C,0,1))*255).astype('u1')),s=b4(T.astype('u1')),w=b4(np.round(w4*255).astype('u1')),i=b4(I.astype('<u2')))
