@@ -1,1 +1,3 @@
 .DS_Store
+blender/out/
+blender/__pycache__/
